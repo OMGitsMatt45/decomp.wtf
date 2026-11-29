@@ -174,6 +174,7 @@ def qualify(destination,*,sdk=None,execute=True):
     env=dict(os.environ,DECOMP_PS2_PATCHED_EMITTER=str(executable(emitter_build,'ps2_recomp')))
     run([sys.executable,'-m','pytest','-q','tests/test_ps2_native_vu.py',
          'tests/test_ps2_iop_codegen.py','tests/test_ps2_iop_native.py',
+         'tests/test_ps2_gs_draw_environment.py',
          '--basetemp',out/'Instruction checks with spaces'],
         ROOT,out/'vu.log',env=env)
     if provider.verify(sdk,log=progress)!=pins:raise ValueError('the exporter modified pinned source')

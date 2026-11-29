@@ -10,6 +10,63 @@ def replace(path, old, new):
     path.write_text(text.replace(old, new), encoding='utf-8')
 
 
+def patch_gs_draw_environment_tag(root):
+    source = Path(root) / 'thirdparty/PS2Recomp/ps2xRuntime/src/lib/Kernel/Stubs/GS.cpp'
+    replace(
+        source,
+        '''        const uint32_t ztest = readStackU32(rdram, ctx, 16);
+        const uint32_t zpsm = readStackU32(rdram, ctx, 20);
+        const uint32_t clear = readStackU32(rdram, ctx, 24);
+        (void)clear;''',
+        '''        const GsTrailingArgs3 trailing = decodeGsTrailingArgs3(rdram, ctx);
+        const uint32_t ztest = trailing.arg0;
+        const uint32_t zpsm = trailing.arg1;
+        const bool seedClear = static_cast<uint16_t>(trailing.arg2) != 0u;''',
+    )
+    replace(
+        source,
+        '''        db.giftag0 = {makeGiftagAplusD(14u), 0x0E0E0E0E0E0E0E0EULL};
+        seedGsDrawEnv1(db.draw0, drawWidth, drawHeight, 0u, fbw, psm, zbufAddr, zpsm, ztest, false);
+        db.giftag1 = db.giftag0;
+        seedGsDrawEnv1(db.draw1, drawWidth, drawHeight, 0u, fbw, psm, zbufAddr, zpsm, ztest, false);''',
+        '''        constexpr uint32_t drawPairs = sizeof(GsDrawEnv1Mem) / sizeof(GsRegPairMem);
+        constexpr uint32_t clearPairs = sizeof(GsClearMem) / sizeof(GsRegPairMem);
+        db.giftag0 = {makeGiftagAplusD(drawPairs + (seedClear ? clearPairs : 0u)), 0xEULL};
+        seedGsDrawEnv1(db.draw0, drawWidth, drawHeight, 0u, fbw, psm, zbufAddr, zpsm, ztest, false);
+        db.giftag1 = db.giftag0;
+        seedGsDrawEnv1(db.draw1, drawWidth, drawHeight, 0u, fbw, psm, zbufAddr, zpsm, ztest, false);
+        if (seedClear)
+        {
+            seedGsClearPacket(db.clear0, drawWidth, drawHeight, 0u, ztest, false);
+            db.clear0.rgbaq.value |= uint64_t{0x3f800000u} << 32u; // Q = 1.0
+            db.clear1 = db.clear0;
+        }''',
+    )
+    replace(
+        source,
+        '''        applyGsDispEnv(runtime, db.disp[which]);
+        if (which == 0u)
+        {
+            applyGsRegPairs(runtime, reinterpret_cast<const GsRegPairMem *>(&db.draw0), 8u);
+        }
+        else
+        {
+            applyGsRegPairs(runtime, reinterpret_cast<const GsRegPairMem *>(&db.draw1), 8u);
+        }''',
+        '''        applyGsDispEnv(runtime, db.disp[which]);
+        const auto &draw = which == 0u ? db.draw0 : db.draw1;
+        const auto &tag = which == 0u ? db.giftag0 : db.giftag1;
+        const auto &clear = which == 0u ? db.clear0 : db.clear1;
+        constexpr uint32_t drawPairs = sizeof(GsDrawEnv1Mem) / sizeof(GsRegPairMem);
+        constexpr uint32_t clearPairs = sizeof(GsClearMem) / sizeof(GsRegPairMem);
+        applyGsRegPairs(runtime, reinterpret_cast<const GsRegPairMem *>(&draw), drawPairs);
+        if ((tag.lo & 0x7FFFu) == drawPairs + clearPairs)
+        {
+            applyGsClearPacket(runtime, clear);
+        }''',
+    )
+
+
 def patch_irx_loader(root):
     source=Path(root)/'thirdparty/PS2Recomp/ps2xIOP/src/lle/irx.cpp'
     replace(source,'''        uint16_t type = 0, phentsize = 0, phnum = 0, shentsize = 0, shnum = 0;''',
