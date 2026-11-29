@@ -67,6 +67,17 @@ def patch_gs_draw_environment_tag(root):
     )
 
 
+def patch_gs_store_image_block_units(root):
+    source = Path(root) / 'thirdparty/PS2Recomp/ps2xRuntime/src/lib/Kernel/Stubs/GS.cpp'
+    replace(
+        source,
+        '        uint32_t sbp = (static_cast<uint32_t>(img.vram_addr) * 2048u) / 256u;',
+        '''        // SetDefStoreImage's BP already uses BITBLTBUF's 256-byte blocks.
+        // Frame/ZBUF callers perform their 8-KiB-page to block conversion.
+        uint32_t sbp = static_cast<uint32_t>(img.vram_addr);''',
+    )
+
+
 def patch_irx_loader(root):
     source=Path(root)/'thirdparty/PS2Recomp/ps2xIOP/src/lle/irx.cpp'
     replace(source,'''        uint16_t type = 0, phentsize = 0, phnum = 0, shentsize = 0, shnum = 0;''',
