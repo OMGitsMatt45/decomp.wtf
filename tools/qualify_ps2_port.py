@@ -177,6 +177,7 @@ def qualify(destination,*,sdk=None,execute=True):
          'tests/test_ps2_gs_draw_environment.py',
          'tests/test_ps2_gs_store_image_units.py',
          'tests/test_ps2_native_sample_device_loss.py',
+         'tests/test_ps2_native_backend_device_loss.py',
          '--basetemp',out/'Instruction checks with spaces'],
         ROOT,out/'vu.log',env=env)
     if provider.verify(sdk,log=progress)!=pins:raise ValueError('the exporter modified pinned source')
