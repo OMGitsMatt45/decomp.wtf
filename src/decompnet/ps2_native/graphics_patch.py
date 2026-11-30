@@ -108,6 +108,7 @@ SDL_GPUTexture *GsTargetCache::nativeTexture(SDL_GPUTexture *&texture, uint32_t 
             const uint8_t *row =''')
 
     backend=folder/'sdlgpu_backend.cpp'
+    _propagate_backend_device_loss(backend)
     _reuse_draw_state(backend)
     replace(backend,'    SDL_GPUTexture *dummyTexture = nullptr;', '''    SDL_GPUTransferBuffer *feedbackUpload = nullptr;
     uint32_t feedbackUploadCapacity = 0u;
@@ -226,6 +227,26 @@ def _sparsify_target_regions(target):
             !other.needsUpload.contains(other.wholeRegion())) {
             other.needsUpload.merge(regionForPages(other, writtenPages));
         }''')
+
+
+def _propagate_backend_device_loss(backend):
+    replace(backend, """    bool setError(std::string message) {
+        lastError = std::move(message);
+        return false;
+    }""", """    bool setError(std::string message) {
+        lastError = std::move(message);
+        if (lastError.find("VK_ERROR_DEVICE_LOST") != std::string::npos)
+            throw std::runtime_error(lastError);
+        return false;
+    }""")
+    # The placeholder is allocated before the runtime owns the backend.
+    # Keep initialization errors in the factory's existing fallback path.
+    replace(backend, """        if (!dummyTexture)
+            return setError(std::string("SDL_CreateGPUTexture(placeholder): ") + SDL_GetError());""",
+        """        if (!dummyTexture) {
+            lastError = std::string("SDL_CreateGPUTexture(placeholder): ") + SDL_GetError();
+            return false;
+        }""")
 
 
 def _reuse_draw_state(backend):
