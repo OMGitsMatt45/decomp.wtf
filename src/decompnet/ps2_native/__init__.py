@@ -162,6 +162,7 @@ def generate(project,root):
     runtime_patch.patch_filesystem(vendor);runtime_patch.patch_disc_services(vendor);runtime_patch.patch_host(vendor)
     runtime_patch.patch_pad_script(vendor)
     runtime_patch.patch_gs_draw_environment_tag(vendor)
+    runtime_patch.patch_gs_store_image_block_units(vendor)
     audio_clock.patch(vendor, runtime_patch.replace)
     graphics_patch.patch(vendor);graphics_p4.patch(vendor);graphics_ct32.patch(vendor)
     gs_worker.patch(vendor);packet_reuse.patch(vendor)
