@@ -23,6 +23,7 @@ on:
       - 'tests/fixtures/ps2_vu_native.*'
       - 'tests/fixtures/ps2_gs_draw_environment.cpp'
       - 'tests/fixtures/ps2_gs_store_image_units.cpp'
+      - 'tests/fixtures/ps2_native_sample_device_loss.cpp'
       - '.github/workflows/ps2-native-port.yml'
       - 'pyproject.toml'
       - 'uv.lock'

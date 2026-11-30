@@ -18,6 +18,7 @@ def patch(root, *, owned_rows=True):
     SDL_GPUTransferBuffer *m_upload = nullptr;''')
     target=folder/'sdlgpu_targets.cpp'
     _sparsify_target_regions(target)
+    _preserve_sample_device_loss(target)
     replace(target,'    m_uploadCapacity = 0u;\n}', '''    m_uploadCapacity = 0u;
     if (m_device.valid()) {
         if (m_download) SDL_ReleaseGPUTransferBuffer(m_device.handle(), m_download);
@@ -143,6 +144,28 @@ SDL_GPUTexture *GsTargetCache::nativeTexture(SDL_GPUTexture *&texture, uint32_t 
             SDL_ReleaseGPUTransferBuffer(m_impl->device.handle(), m_impl->feedbackUpload);
         if (m_impl->dummyTexture)
 ''')
+
+
+def _preserve_sample_device_loss(target):
+    """Let the GS worker retain the first fatal sample-source error."""
+    replace(target, '#include <cstring>', '#include <cstring>\n#include <stdexcept>')
+    entry = '''GsSurface *GsTargetCache::findSampleSource(uint32_t base, uint32_t psm,
+                                           uint32_t bufferWidth) {'''
+    replace(target, entry, entry + '''
+    const auto propagateDeviceLoss = [](const std::string &error) {
+        // SDL exposes the Vulkan result through its error message.
+        if (error.find("VK_ERROR_DEVICE_LOST") != std::string::npos)
+            throw std::runtime_error(error);
+    };''')
+    replace(target, '            if (!applyCpuPatches(surface, error)) continue;', '''            if (!applyCpuPatches(surface, error)) {
+                propagateDeviceLoss(error);
+                continue;
+            }''')
+    replace(target, '''            if (!prepareColorView(surface, refreshError) || !refresh(surface, refreshError))
+                continue;''', '''            if (!prepareColorView(surface, refreshError) || !refresh(surface, refreshError)) {
+                propagateDeviceLoss(refreshError);
+                continue;
+            }''')
 
 
 def _sparsify_target_regions(target):
