@@ -51,10 +51,23 @@ def _run(command,cwd,what,timeout=1800):
 
 
 def _dependencies(output):
-    dependencies=json.loads(_source('dependencies.json'))
-    text='include(FetchContent)\n'+ '\n'.join('FetchContent_Declare('+d['name']+'\n  URL "'+d['url']+
-        '"\n  URL_HASH SHA256='+d['archive_sha256']+'\n  DOWNLOAD_EXTRACT_TIMESTAMP TRUE)' for d in dependencies)+'\n'
-    output.write_text(text,encoding='utf-8')
+    dependencies = json.loads(_source('dependencies.json'))
+    declarations = []
+    for dependency in dependencies:
+        declaration = (
+            f'FetchContent_Declare({dependency["name"]}\n'
+            f'  URL "{dependency["url"]}"\n'
+            f'  URL_HASH SHA256={dependency["archive_sha256"]}\n'
+            '  DOWNLOAD_EXTRACT_TIMESTAMP TRUE'
+        )
+        if patch := dependency.get('cmake_patch'):
+            output.with_name(patch).write_text(_source(patch), encoding='utf-8', newline='\n')
+            declaration += (
+                '\n  PATCH_COMMAND "${CMAKE_COMMAND}" "-DDECOMP_DEPENDENCY_SOURCE_DIR=<SOURCE_DIR>"'
+                f' -P "${{CMAKE_CURRENT_LIST_DIR}}/{patch}"'
+            )
+        declarations.append(declaration + ')')
+    output.write_text('include(FetchContent)\n' + '\n'.join(declarations) + '\n', encoding='utf-8')
 
 
 def _sdk():
