@@ -9,9 +9,11 @@ separate reviewed profile. The runtime/core contains no title address hooks.
 `dqviii-usa.json.gz` derives from the GPL-3.0 analysis maps in
 [DQ8-Recompiled](https://github.com/Sinan-Karakaya/DQ8-Recompiled/tree/f6dfd968001b492415969bb70bd5aad3bfa79abd/config/SLUS_212.07).
 The profile retains the original ELF entry, excludes embedded vector/data bytes
-while preserving late EE initializers, and marks all 236 SDK bindings explicitly.
+while preserving late EE initializers, and marks all 235 SDK bindings explicitly.
 The guest seeds and advances its own 31-bit RNG state at 0x001343e0 and
 0x001343f8. Both functions are translated so game draws share the seeded state.
+The profile translates `fflush` alongside the original libc stream initialization
+and callbacks so flushing accepts the same guest-owned `FILE` objects as writing.
 It contains 10,882 resident entries and 1,540 entries across six MWo3 modules.
 The reviewed six-case table at `0x003c1350`, indexed by the bounded indirect
 jump at `0x002d0b80`, also registers its cross-function case `0x002d0df0`.
